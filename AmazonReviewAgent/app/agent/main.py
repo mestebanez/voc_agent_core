@@ -1,18 +1,21 @@
 import os
 import re
 import subprocess
+import logging
+import shutil
 from pathlib import Path
 
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent, tool
 from strands.models import BedrockModel
 
+logger = logging.getLogger(__name__)
 app = BedrockAgentCoreApp()
-REPO = Path(__file__).resolve().parent / "voc_repo"
+REPO = Path(__file__).resolve().parent
 MARKETS = {"US", "CA", "MX", "GB", "DE", "FR", "IT", "ES", "JP", "AU"}
 
 @tool
-def get_amazon_reviews(asin: str, market: str = "US", limit: int = 100) -> str:
+def get_amazon_reviews(asin: str, market: str = "UK", limit: int = 100) -> str:
     """Fetch and analyse Amazon product reviews by ASIN.
 
     Args:
@@ -30,6 +33,25 @@ def get_amazon_reviews(asin: str, market: str = "US", limit: int = 100) -> str:
         return "limit must be an integer from 1 to 1000."
     if not (REPO / "voc.sh").exists():
         return "Review library missing: run prepare.sh before deploying."
+
+    command = [
+        "bash",
+        "voc.sh",
+        asin,
+        "--limit",
+        str(limit),
+        "--market",
+        market
+    ]
+
+    logger.info("Working directory: %s", REPO)
+    logger.info("Bash executable: %s", shutil.which("bash"))
+    logger.info("Command: %s", command)
+    logger.info(
+        "VOC_API_KEY configured: %s",
+        bool(os.getenv("VOC_API_KEY"))
+    )
+    
     try:
         result = subprocess.run(
             ["bash", "voc.sh", asin, "--limit", str(limit), "--market", market],
@@ -43,7 +65,7 @@ def get_amazon_reviews(asin: str, market: str = "US", limit: int = 100) -> str:
     return result.stdout[-60000:] or "Review tool returned no output."
 
 model = BedrockModel(
-    model_id=os.environ["BEDROCK_MODEL_ID"],
+    model_id=os.getenv("BEDROCK_MODEL_ID", "qwen.qwen3-next-80b-a3b"),
     region_name=os.getenv("AWS_REGION", "eu-west-2"),
     temperature=0.2,
 )
@@ -51,7 +73,8 @@ agent = Agent(
     model=model,
     tools=[get_amazon_reviews],
     system_prompt=("You analyse Amazon customer reviews. Use get_amazon_reviews for ASIN "
-                   "requests. Ground every finding in tool results; never invent review data."),
+                   "requests. Ground every finding in tool results; never invent review data. When summarising always use "
+                   "body of the returned resposnes."),
 )
 
 @app.entrypoint
