@@ -44,6 +44,7 @@ def get_amazon_reviews(asin: str, market: str = "UK", limit: int = 100) -> str:
         market
     ]
 
+
     logger.info("Working directory: %s", REPO)
     logger.info("Bash executable: %s", shutil.which("bash"))
     logger.info("Command: %s", command)
@@ -55,11 +56,14 @@ def get_amazon_reviews(asin: str, market: str = "UK", limit: int = 100) -> str:
     try:
         result = subprocess.run(
             ["bash", "voc.sh", asin, "--limit", str(limit), "--market", market],
-            cwd=str(REPO), capture_output=True, text=True, timeout=240,
+            encoding="utf-8", cwd=str(REPO), capture_output=True, text=True, timeout=240,
             env=os.environ.copy(), check=False,
         )
     except subprocess.TimeoutExpired:
         return "Review analysis timed out after 240 seconds."
+
+    print("STDOUT:", repr(result.stdout))
+    print("STDOUT:", repr(result.stdout))
     if result.returncode:
         return "Review analysis failed: " + (result.stderr or result.stdout)[-1500:]
     return result.stdout[-60000:] or "Review tool returned no output."

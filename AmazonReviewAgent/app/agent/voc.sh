@@ -140,6 +140,8 @@ reviews = data.get('reviews', data if isinstance(data, list) else [])
 json.dump(reviews, sys.stdout, ensure_ascii=False, indent=2)
 " > "$TEMP_REVIEWS" 2>/dev/null
 
+cat "$TEMP_REVIEWS" 
+
 echo "Looked at results"
 
 REVIEW_COUNT=$(python3 -c "import json; print(len(json.load(open('$TEMP_REVIEWS'))))" 2>/dev/null || echo "0")
